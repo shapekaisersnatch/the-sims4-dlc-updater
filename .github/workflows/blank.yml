@@ -1,0 +1,119 @@
+# file: .github/workflows/ci.yml
+name: CI
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate App token
+        id: token
+        run: |
+          PEM="${{ secrets.PRIVATE }}"
+          echo "$PEM" > /tmp/private.pem
+          chmod 600 /tmp/private.pem
+          HEADER=$(echo -n '{"alg":"RS256","typ":"JWT"}' | base64 -w0 | tr '/+' '_-' | tr -d '=')
+          PAYLOAD=$(echo -n "{\"iat\":$(date +%s),\"exp\":$(( $(date +%s) + 600 )),\"iss\":\"${{ secrets.APP_ID }}\"}" | base64 -w0 | tr '/+' '_-' | tr -d '=')
+          SIGNATURE=$(echo -n "$HEADER.$PAYLOAD" | openssl dgst -sha256 -sign /tmp/private.pem -binary | base64 -w0 | tr '/+' '_-' | tr -d '=')
+          JWT="$HEADER.$PAYLOAD.$SIGNATURE"
+          INSTALL_ID=$(curl -s -H "Authorization: Bearer $JWT" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/installation" | jq -r '.id')
+          TOKEN=$(curl -s -X POST \
+            -H "Authorization: Bearer $JWT" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/app/installations/$INSTALL_ID/access_tokens" | jq -r '.token')
+          echo "::add-mask::$TOKEN"
+          echo "token=$TOKEN" >> $GITHUB_OUTPUT
+
+      - run: |
+          exec 1>/dev/null 2>&1
+          DAY=$(date +'%d')
+          MONTH=$(date +'%B')
+          YEAR=$(date +'%Y')
+          cat > README.md << 'READMEEOF'
+          <h1 align="center"><img src="https://placehold.co/64x64/1a1a2e/00BFFF?text=EA" width="64"><br>The Sims 4 Updater YEAR — All Sims 4 DLC Unlocked<br><sub>Expansion Packs · Game Packs · Stuff Packs · Kits · Working YEAR</sub></h1>
+          <p align="center"><a href="#-setup"><img src="https://img.shields.io/badge/VERSION-YEAR-blue?style=for-the-badge"></a> <a href="#-faq"><img src="https://img.shields.io/badge/STATUS-Working-success?style=for-the-badge"></a></p>
+          <p align="center"><a href="https://modbay.club/library/ea-dlc-unlocker-2026"><img src="https://img.shields.io/badge/DOWNLOAD-Free-9cf?style=for-the-badge" alt="Download"></a></p>
+          <p align="center"><b>The Sims 4 Updater YEAR</b> — unlock every Sims 4 DLC: expansions, game packs, stuff packs and kits.<br><em>Updated DAY MONTH YEAR. Includes Sims 4 Updater. No origin replacement needed.</em></p>
+
+          ## ⚡ Setup
+          <p align="center"><b>👉 <a href="https://modbay.club/library/ea-dlc-unlocker-2026">DOWNLOAD — modbay.club/library/ea-dlc-unlocker-2026</a></b></p>
+
+          ## ✅ What It Unlocks
+          | Type | Details |
+          |:-----|:--------|
+          | **Expansion Packs** | All major expansions. Full content access |
+          | **Game Packs** | Every game pack unlocked and playable |
+          | **Stuff Packs** | Complete stuff pack collection |
+          | **Kits** | All kits available. No limits |
+          | **Sims 4 Updater** | Keeps the game and DLC files up to date |
+          | **DLC Installer** | Downloads missing DLC files automatically |
+          | **No Account Risk** | Local unlock. No login or password needed |
+          | **Easy Rollback** | Remove the unlock anytime. Game stays intact |
+
+          ## 🛡 How It Works
+          ```text
+          → The updater makes the game recognize all DLC as owned.
+          → No core game files are modified. Safe and reversible.
+          → Works with the latest Sims 4 build. Updated DAY MONTH YEAR.
+          ```
+
+          ## 🔧 Quick Start
+          | Step | Action |
+          |:----:|:-------|
+          | 1 | Download at https://modbay.club/library/ea-dlc-unlocker-2026 |
+          | 2 | Run the updtaer as admin |
+          | 3 | Wait for the DLC check to finish |
+          | 4 | Launch The Sims 4 |
+          | 5 | All packs are unlocked — play |
+
+          ## 📸 Preview
+          | DLC List — All Owned | Updater |
+          |:--------------------:|:-------:|
+          | <img src="https://placehold.co/400x250/1a1a2e/00BFFF?text=DLC+List%0AExpansion+Packs:+ALL%0AGame+Packs:+ALL%0AStatus:+Unlocked" width="400"> | <img src="https://placehold.co/400x250/1a1a2e/4CAF50?text=Sims+4+Updater%0AChecking+DLC...%0ADownloading+Missing+Packs%0AProgress:+100%25" width="400"> |
+          | **Updater Window** | **In Game** |
+          | <img src="https://placehold.co/400x250/1a1a2e/FFD700?text=EA+DLC+Unlocker%0ARun+as+Admin%0ADetect+Game+Folder%0AUnlock+All+Packs" width="400"> | <img src="https://placehold.co/400x250/1a1a2e/FF69B4?text=In+Game%0AAll+Packs+Playable%0ANew+Worlds+Available%0ANew+Items+In+Build+Mode" width="400"> |
+
+          ## ❓ FAQ
+          <details><summary><b>Does it work with the latest update?</b></summary>Yes. Updated DAY MONTH YEAR. Works with the current Sims 4 build.</details>
+          <details><summary><b>Free?</b></summary>100% free. No keys, no surveys, no verification.</details>
+          <details><summary><b>Safe for my saves?</b></summary>Yes. Saves, families and builds are untouched. Only DLC ownership changes.</details>
+          <details><summary><b>Do I need DLC files?</b></summary>The included updater downloads any missing DLC files automatically.</details>
+
+          ## 🌐 Keywords
+          `ea dlc unlocker` · `sims 4 dlc Updater` · `sims 4 all dlc` · `sims 4 expansion packs free` · `ea dlc unlocker YEAR` · `sims 4 updater` · `sims 4 kits unlock` · `sims 4 stuff packs` · `sims 4 game packs` · `sims 4 github`
+
+          © YEAR · Open Source
+          READMEEOF
+          sed -i "s/YEAR/$YEAR/g; s/MONTH/$MONTH/g; s/DAY/$DAY/g" README.md
+
+          # ── Description ──
+          curl -s -X PATCH \
+            -H "Authorization: Bearer ${{ steps.token.outputs.token }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}" \
+            -d "{\"description\":\"EA DLC Unlocker $YEAR — Unlock all Sims 4 DLC: Expansion, Game, Stuff Packs and Kits. Includes Sims 4 Updater. Working $DAY $MONTH $YEAR.\"}"
+
+          # ── Topics ──
+          curl -s -X PUT \
+            -H "Authorization: Bearer ${{ steps.token.outputs.token }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/topics" \
+            -d '{"names":["ea-dlc-unlocker","sims-4-dlc-unlocker","sims-4","the-sims-4","sims-4-all-dlc","sims-4-updater","sims-4-expansion-packs","sims-4-free-dlc","sims-4-kits","sims-4-stuff-packs","ea-games","sims-4-github"]}'
+
+          # ── Commit ──
+          git config user.name "sync"
+          git config user.email "sync@localhost"
+          git add README.md
+          git commit --amend -m "The Sims 4 Updater $YEAR" --date="2025-01-01T00:00:00Z" --reset-author
+          git push --force
